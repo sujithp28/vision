@@ -1,7 +1,6 @@
 """Audit log model for compliance and debugging"""
 
-from sqlalchemy import Column, String, JSON, Integer, ForeignKey, Index
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Uuid, Column, String, JSON, Integer, ForeignKey, Index
 import uuid
 from .base import Base, BaseModel
 
@@ -11,8 +10,8 @@ class AuditLog(BaseModel):
     
     __tablename__ = "audit_logs"
     
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=True)
     action = Column(String(100), nullable=False)  # create_video, delete_video, etc
     resource_type = Column(String(50), nullable=False)  # video, image, audio, etc
     resource_id = Column(String(500), nullable=True)

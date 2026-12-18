@@ -1,14 +1,21 @@
-"""Database layer for VisionForge"""
+"""Database layer for VisionForge.
 
-from .session import engine, SessionLocal, get_session
-from .models import Base, BaseModel, User, VideoResult
+Importing this package does not connect to a database. Call
+:func:`get_engine` or :func:`get_session` when a connection is needed.
+"""
+
+from .models import APIKey, AuditLog, Base, BaseModel, User, VideoResult
+from .session import get_database_url, get_engine, get_session, get_sessionmaker
 
 __all__ = [
-    "engine",
-    "SessionLocal",
-    "get_session",
+    "APIKey",
+    "AuditLog",
     "Base",
     "BaseModel",
     "User",
     "VideoResult",
+    "get_database_url",
+    "get_engine",
+    "get_session",
+    "get_sessionmaker",
 ]

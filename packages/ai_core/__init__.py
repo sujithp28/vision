@@ -17,7 +17,7 @@ This package is the central AI abstraction layer used by the
 API, Workers, MCP Server, Plugins, and future AI Agents.
 """
 
-from .provider_registry import (
+from .providers.provider_registry import (
     ProviderRegistry,
     provider_registry,
 )

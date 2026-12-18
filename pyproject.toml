@@ -2,14 +2,21 @@
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
+[project]
+name = "visionforge"
+version = "0.2.0.dev0"
+description = "VisionForge AI - local-first AI workspace"
+requires-python = ">=3.11"
+
 [tool.black]
 line-length = 88
-target-version = ['py38']
+target-version = ['py311']
 skip-string-normalization = true
 
 [tool.ruff]
 line-length = 88
-target-version = "py38"
+target-version = "py311"
+extend-exclude = [".venv"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "C90", "N"]
@@ -34,3 +41,14 @@ disallow_incomplete_defs = true
 check_untyped_defs = true
 disallow_untyped_decorators = false
 files = ["visionforgeai/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "apps/api/tests"]
+pythonpath = ["."]
+addopts = "--import-mode=importlib"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    # Third-party deprecations we cannot fix here.
+    "ignore:pythonjsonlogger.jsonlogger has been moved:DeprecationWarning",
+]

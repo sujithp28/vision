@@ -1,7 +1,6 @@
 """API key model for programmatic access"""
 
-from sqlalchemy import Column, String, Boolean, ForeignKey, Index
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Uuid, Column, String, Boolean, ForeignKey, Index
 import uuid
 from .base import Base, BaseModel
 
@@ -11,8 +10,8 @@ class APIKey(BaseModel):
     
     __tablename__ = "api_keys"
     
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     key = Column(String(255), unique=True, nullable=False)  # Hashed API key
     name = Column(String(255), nullable=False)  # User-friendly name
     is_active = Column(Boolean, default=True)
