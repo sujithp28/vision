@@ -9,7 +9,6 @@ from typing import Any
 from .base import LLMProvider
 from .openai import OpenAIProvider
 from .anthropic import AnthropicProvider
-from .local import LocalLLMProvider
 
 
 def get_provider(provider_name: str, api_key: str, **kwargs: Any) -> LLMProvider:
@@ -40,6 +39,10 @@ def get_provider(provider_name: str, api_key: str, **kwargs: Any) -> LLMProvider
         model_path = kwargs.pop("model_path", None)
         if model_path is None:
             raise ValueError("model_path must be provided for local provider")
+        # Imported lazily: llama-cpp-python is optional and needs a C++ toolchain
+        # on Windows, so it must not be required just to start the application.
+        from .local import LocalLLMProvider
+
         return LocalLLMProvider(model_path, **kwargs)
     else:
         raise ValueError(f"Unsupported provider: {provider_name}")
