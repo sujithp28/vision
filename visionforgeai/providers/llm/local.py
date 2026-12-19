@@ -6,7 +6,7 @@ for local LLM inference using llama.cpp Python bindings.
 
 import asyncio
 import os
-from typing import Any, AsyncGenerator, List, Optional
+from typing import Any, AsyncGenerator, List
 
 from llama_cpp import Llama
 

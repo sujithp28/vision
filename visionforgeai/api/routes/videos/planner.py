@@ -3,11 +3,16 @@
 This module provides endpoints for planning video content using AI assistance.
 """
 
-from typing import List, Optional
+from typing import Optional
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
+import logging
+
+from packages.shared.errors import public_error_message
 from visionforgeai.services.llm_service import get_llm_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/video/planner", tags=["video-planning"])
 
@@ -89,75 +94,66 @@ Please provide:
 }
 
 
-def build_prompt(request: VideoPlannerRequest) -> str:
-    """Build a prompt for video planning based on the request."""
-
-    # Determine which template to use
+def choose_template(request: VideoPlannerRequest) -> str:
+    """Pick the template key that fits the request's audience and goal."""
     if request.target_audience and "children" in request.target_audience.lower():
-        template_key = "educational_kids"
-    elif request.target_audience or request.educational_goal:
-        template_key = "educational_general"
-    else:
-        template_key = "general"
+        return "educational_kids"
+    if request.target_audience or request.educational_goal:
+        return "educational_general"
+    return "general"
 
-    template = PROMPT_TEMPLATES[template_key]
 
-    # Build additional sections
-    additional_sections = []
+def _sections_text(request: VideoPlannerRequest) -> str:
+    sections = []
     if request.include_activities:
-        additional_sections.append("Suggested hands-on activities or experiments")
+        sections.append("Suggested hands-on activities or experiments")
     if request.include_assessment:
-        additional_sections.append("Assessment ideas to check understanding")
+        sections.append("Assessment ideas to check understanding")
+    if not sections:
+        return "No additional sections requested"
+    return "\n".join(f"- {section}" for section in sections)
 
-    additional_sections_text = "\n".join(f"- {section}" for section in additional_sections) if additional_sections else "No additional sections requested"
 
-    # Format the template based on the template key
+def _general_context(request: VideoPlannerRequest) -> str:
+    lines = []
+    if request.target_audience:
+        lines.append(f"Target audience: {request.target_audience}")
+    if request.video_length:
+        lines.append(f"Desired length: {request.video_length} minutes")
+    if request.educational_goal:
+        lines.append(f"Educational goal: {request.educational_goal}")
+    if request.include_activities:
+        lines.append("Include suggestions for hands-on activities")
+    if request.include_assessment:
+        lines.append("Include ideas for assessment or knowledge checks")
+    return "\n".join(lines)
+
+
+def render_template(template_key: str, request: VideoPlannerRequest) -> str:
+    """Fill the named template with the request's fields."""
+    template = PROMPT_TEMPLATES[template_key]
     if template_key == "educational_kids":
-        prompt = template.format(
+        return template.format(
             age_group=request.target_audience or "children",
             topic=request.prompt,
             duration=request.video_length or 5,
             learning_objective=request.educational_goal or "educational content",
-            additional_sections=additional_sections_text
+            additional_sections=_sections_text(request),
         )
-    elif template_key == "educational_general":
-        prompt = template.format(
+    if template_key == "educational_general":
+        return template.format(
             topic=request.prompt,
             target_audience=request.target_audience or "general audience",
             video_length=request.video_length or 5,
             educational_goal=request.educational_goal or "educational content",
-            additional_sections=additional_sections_text
+            additional_sections=_sections_text(request),
         )
-    else:  # general
-        additional_context = ""
-        if request.target_audience:
-            additional_context += f"Target audience: {request.target_audience}\n"
-        if request.video_length:
-            additional_context += f"Desired length: {request.video_length} minutes\n"
-        if request.educational_goal:
-            additional_context += f"Educational goal: {request.educational_goal}\n"
-        if request.include_activities:
-            additional_context += "Include suggestions for hands-on activities\n"
-        if request.include_assessment:
-            additional_context += "Include ideas for assessment or knowledge checks\n"
-        additional_context = ""
-        if request.target_audience:
-            additional_context += f"Target audience: {request.target_audience}\n"
-        if request.video_length:
-            additional_context += f"Desired length: {request.video_length} minutes\n"
-        if request.educational_goal:
-            additional_context += f"Educational goal: {request.educational_goal}\n"
-        if request.include_activities:
-            additional_context += "Include suggestions for hands-on activities\n"
-        if request.include_assessment:
-            additional_context += "Include ideas for assessment or knowledge checks\n"
+    return template.format(topic=request.prompt, additional_context=_general_context(request))
 
-        prompt = template.format(
-            topic=request.prompt,
-            additional_context=additional_context.strip()
-        )
 
-    return prompt
+def build_prompt(request: VideoPlannerRequest) -> str:
+    """Build a prompt for video planning based on the request."""
+    return render_template(choose_template(request), request)
 
 
 @router.post("/", response_model=VideoPlannerResponse)
@@ -169,9 +165,7 @@ async def create_video_plan(request: VideoPlannerRequest):
     """
     try:
         # Build the prompt using templates
-        print("Building prompt...")
         prompt = build_prompt(request)
-        print(f"Prompt: {prompt}")
 
         # Get LLM service
         llm_service = get_llm_service()
@@ -194,13 +188,11 @@ async def create_video_plan(request: VideoPlannerRequest):
         )
 
     except Exception as e:
-        import traceback
-        print(f"Error in create_video_plan: {e}")
-        print(traceback.format_exc())
+        logger.exception("Video plan generation failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate video plan: {str(e)}"
-        )
+            detail=public_error_message(e),
+        ) from e
 
 
 @router.get("/templates")
@@ -221,53 +213,7 @@ async def use_template(template_name: str, request: VideoPlannerRequest):
             detail=f"Template '{template_name}' not found"
         )
 
-    # Use the specified template
-    template_key = template_name
-    template = PROMPT_TEMPLATES[template_key]
-
-    # Build additional sections (same as in build_prompt)
-    additional_sections = []
-    if request.include_activities:
-        additional_sections.append("Suggested hands-on activities or experiments")
-    if request.include_assessment:
-        additional_sections.append("Assessment ideas to check understanding")
-
-    additional_sections_text = "\n".join(f"- {section}" for section in additional_sections) if additional_sections else "No additional sections requested"
-
-    # Format the template based on the template key
-    if template_key == "educational_kids":
-        prompt = template.format(
-            age_group=request.target_audience or "children",
-            topic=request.prompt,
-            duration=request.video_length or 5,
-            learning_objective=request.educational_goal or "educational content",
-            additional_sections=additional_sections_text
-        )
-    elif template_key == "educational_general":
-        prompt = template.format(
-            topic=request.prompt,
-            target_audience=request.target_audience or "general audience",
-            video_length=request.video_length or 5,
-            educational_goal=request.educational_goal or "educational content",
-            additional_sections=additional_sections_text
-        )
-    else:  # general
-        additional_context = ""
-        if request.target_audience:
-            additional_context += f"Target audience: {request.target_audience}\n"
-        if request.video_length:
-            additional_context += f"Desired length: {request.video_length} minutes\n"
-        if request.educational_goal:
-            additional_context += f"Educational goal: {request.educational_goal}\n"
-        if request.include_activities:
-            additional_context += "Include suggestions for hands-on activities\n"
-        if request.include_assessment:
-            additional_context += "Include ideas for assessment or knowledge checks\n"
-
-        prompt = template.format(
-            topic=request.prompt,
-            additional_context=additional_context.strip()
-        )
+    prompt = render_template(template_name, request)
 
     try:
         llm_service = get_llm_service()
@@ -287,7 +233,8 @@ async def use_template(template_name: str, request: VideoPlannerRequest):
         )
 
     except Exception as e:
+        logger.exception("Video plan generation (template) failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate video plan using template: {str(e)}"
-        )
+            detail=public_error_message(e),
+        ) from e

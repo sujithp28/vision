@@ -12,7 +12,11 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 import time
+from pathlib import Path
 from fastapi.staticfiles import StaticFiles
+
+from packages.shared.config import secret_value
+from packages.shared.security import SecurityMiddleware
 
 from .config.settings import get_settings, validate_required_settings
 from .services.llm_service import get_llm_service
@@ -20,6 +24,7 @@ from .utils.logging import setup_logging
 from .exceptions import VisionForgeError
 from .schemas.common import ErrorResponse
 from .api.routes.llm import router as llm_router
+from .api.routes.videos.planner import router as video_planner_router
 
 # Configure logging
 setup_logging()
@@ -72,20 +77,26 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Add CORS middleware
+# Security middleware (migration step M3). Starlette runs the middleware
+# added last first, so requests pass: Host check -> CORS -> Origin/token
+# check -> routes.
+app.add_middleware(
+    SecurityMiddleware,
+    allowed_origins=settings.cors_origins,
+    auth_token=secret_value(settings.auth_token),
+)
+# Explicit origins only ('*' is rejected by Settings); no cookies are used,
+# so credentials stay off.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
 )
-
-# Add trusted host middleware (security)
-if settings.is_production:
-    app.add_middleware(
-        TrustedHostMiddleware, allowed_hosts=["yourdomain.com", "*.yourdomain.com"]
-    )
+# Always on, not only in production: a local server is the target of DNS
+# rebinding attacks.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 
 
 # Request timing middleware
@@ -175,11 +186,12 @@ async def health_check():
 
 # Include API routers
 app.include_router(llm_router, prefix="/api/v1", tags=["llm"])
-from .api.routes.videos.planner import router as video_planner_router
 app.include_router(video_planner_router, prefix="/api/v1", tags=["video-planning"])
 
 # Additional routers would be included here as they are implemented
-app.mount("/", StaticFiles(directory="public", html=True), name="static")
+# Resolved from the package, not the working directory (B13).
+PUBLIC_DIR = Path(__file__).resolve().parents[1] / "public"
+app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="static")
 # from .api.routes.auth import router as auth_router
 # app.include_router(auth_router, prefix="/api/v1/auth", tags=["auth"])
 # from .api.routes.users import router as users_router

@@ -1,9 +1,9 @@
 """Shared exception hierarchy for VisionForge"""
 
 
-class VisionForgeException(Exception):
+class VisionForgeException(Exception):  # noqa: N818 - public name, renamed in M8
     """Base exception for all VisionForge errors"""
-    
+
     def __init__(self, message: str, code: str = None):
         self.message = message
         self.code = code or "INTERNAL_ERROR"

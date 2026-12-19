@@ -1,206 +1,122 @@
-"""LLM Service Layer.
+"""LLM service used by the v1 routes.
 
-This service provides a high-level interface for working with LLMs,
-abstracting away the provider-specific details and providing common
-functionality like prompt templating, caching, and error handling.
+Since migration step M2 this is a thin layer over the new stack:
+``build_provider`` (from settings) -> ``ProviderRegistry`` -> ``ModelRouter``
+-> ``LegacyPromptAdapter``. The public methods keep their v1 signatures so
+the v1 endpoints and their characterization tests are unchanged.
 """
 
-import logging
-from typing import Optional, AsyncGenerator
+from __future__ import annotations
 
-from ..config.settings import get_settings
-from ..providers.llm import get_provider, LLMProvider
+import logging
+from collections.abc import AsyncGenerator
+from typing import Any
+
+from packages.ai_core.providers.factory import build_provider
+from packages.ai_core.providers.legacy import LegacyPromptAdapter
+from packages.ai_core.providers.provider_registry import ProviderRegistry
+from packages.ai_core.router import DEFAULT_ROLE, ModelRouter
+from packages.shared.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
 
 class LLMService:
-    """Service for managing LLM provider interactions."""
+    """Generate text with the configured provider."""
 
-    def __init__(self) -> None:
-        """Initialize the LLM service."""
-        self.settings = get_settings()
-        self._provider: Optional[LLMProvider] = None
-        self._provider_name: Optional[str] = None
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings = settings or get_settings()
+        self._registry = ProviderRegistry()
+        self._router = ModelRouter(self._registry, {DEFAULT_ROLE: self.settings.llm_provider})
+        self._adapter: LegacyPromptAdapter | None = None
 
-    def _get_provider(self) -> LLMProvider:
-        """Get or create the LLM provider instance.
+    def _get_adapter(self) -> LegacyPromptAdapter:
+        """Create and register the provider on first use."""
+        if self._adapter is None:
+            name = self.settings.llm_provider
+            if name not in self._registry:
+                self._registry.register(name, build_provider(self.settings))
+                logger.info("Initialized LLM provider: %s", name)
+            self._adapter = LegacyPromptAdapter(self._router.route(DEFAULT_ROLE))
+        return self._adapter
 
-        Returns:
-            LLMProvider: The configured LLM provider
-
-        Raises:
-            RuntimeError: If no valid API key is found for the selected provider
-        """
-        # Return cached provider if it exists and hasn't changed
-        if self._provider and self._provider_name == self.settings.llm_provider:
-            return self._provider
-
-        # Determine which API key to use
-        api_key = None
-        partner_name = self.settings.llm_provider.lower()
-
-        if partner_name == "openai":
-            api_key = self.settings.openai_api_key or self.settings.llm_api_key
-        elif partner_name == "anthropic":
-            api_key = self.settings.anthropic_api_key or self.settings.llm_api_key
-        elif partner_name == "local":
-            # For local provider, we don't need an API key, but the factory function requires one
-            api_key = ""  # dummy value
-        else:
-            # For other providers or generic API key
-            api_key = self.settings.llm_api_key
-
-        if not api_key and partner_name != "local":
-            raise RuntimeError(
-                f"No API key found for provider '{partner_name}'. "
-                f"Please set the appropriate API key in your environment variables."
-            )
-
-        # Create the provider instance
-        try:
-            self._provider = get_provider(
-                provider_name=partner_name,
-                api_key=api_key,
-                model=self.settings.llm_model,
-                temperature=self.settings.llm_temperature,
-                max_tokens=self.settings.llm_max_tokens,
-                # Pass local model path for local provider
-                **({"model_path": self.settings.local_model_path} if partner_name == "local" else {})
-            )
-            self._provider_name = partner_name
-            logger.info(f"Initialized LLM provider: {partner_name}")
-            return self._provider
-        except Exception as e:
-            logger.error(f"Failed to initialize LLM provider {partner_name}: {e}")
-            raise
+    def _defaults(
+        self, max_tokens: int | None, temperature: float | None
+    ) -> tuple[int, float]:
+        # `is None`, not `or`: a requested temperature of 0.0 is valid and
+        # must not be replaced by the default.
+        return (
+            self.settings.llm_max_tokens if max_tokens is None else max_tokens,
+            self.settings.llm_temperature if temperature is None else temperature,
+        )
 
     async def generate_text(
         self,
         prompt: str,
-        max_tokens: Optional[int] = None,
-        temperature: Optional[float] = None,
-        **kwargs,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        **kwargs: Any,
     ) -> str:
-        """Generate text from a prompt.
-
-        Args:
-            prompt: The input prompt for the LLM
-            max_tokens: Maximum number of tokens to generate (overrides config)
-            temperature: Sampling temperature (0.0-1.0, overrides config)
-            **kwargs: Additional provider-specific parameters
-
-        Returns:
-            str: The generated text
-
-        Raises:
-            RuntimeError: If generation fails
-        """
-        try:
-            provider = self._get_provider()
-            result = await provider.generate(
-                prompt=prompt,
-                max_tokens=max_tokens or self.settings.llm_max_tokens,
-                temperature=temperature or self.settings.llm_temperature,
-                **kwargs,
-            )
-            return result.content
-        except Exception as e:
-            logger.error(f"Text generation failed: {e}")
-            raise RuntimeError(f"Failed to generate text: {str(e)}") from e
+        max_tokens, temperature = self._defaults(max_tokens, temperature)
+        result = await self._get_adapter().generate(
+            prompt, max_tokens=max_tokens, temperature=temperature, **kwargs
+        )
+        return result.content
 
     async def generate_text_stream(
         self,
         prompt: str,
-        max_tokens: Optional[int] = None,
-        temperature: Optional[float] = None,
-        **kwargs,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        **kwargs: Any,
     ) -> AsyncGenerator[str, None]:
-        """Generate text as a stream from a prompt.
-
-        Args:
-            prompt: The input prompt for the LLM
-            max_tokens: Maximum number of tokens to generate (overrides config)
-            temperature: Sampling temperature (0.0-1.0, overrides config)
-            **kwargs: Additional provider-specific parameters
-
-        Yields:
-            str: Chunks of generated text
-
-        Raises:
-            RuntimeError: If streaming fails
-        """
-        try:
-            provider = self._get_provider()
-            async for chunk in provider.generate_stream(
-                prompt=prompt,
-                max_tokens=max_tokens or self.settings.llm_max_tokens,
-                temperature=temperature or self.settings.llm_temperature,
-                **kwargs,
-            ):
-                yield chunk
-        except Exception as e:
-            logger.error(f"Text generation streaming failed: {e}")
-            raise RuntimeError(f"Failed to generate text stream: {str(e)}") from e
+        max_tokens, temperature = self._defaults(max_tokens, temperature)
+        async for chunk in self._get_adapter().generate_stream(
+            prompt, max_tokens=max_tokens, temperature=temperature, **kwargs
+        ):
+            yield chunk
 
     async def get_available_models(self) -> list[str]:
-        """Get list of available models from the current provider.
-
-        Returns:
-            list[str]: List of available model identifiers
-        """
-        try:
-            provider = self._get_provider()
-            return await provider.get_available_models()
-        except Exception as e:
-            logger.error(f"Failed to get available models: {e}")
-            # Return a fallback list based on common models
-            if self.settings.llm_provider.lower() == "openai":
-                return ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-3.5-turbo"]
-            elif self.settings.llm_provider.lower() == "anthropic":
-                return ["claude-3-5-sonnet-20241022", "claude-3-5-haiku-20241022"]
-            return []
+        return await self._get_adapter().provider.list_models()
 
     async def health_check(self) -> bool:
-        """Check if the LLM service is healthy.
-
-        Returns:
-            bool: True if the service is healthy, False otherwise
-        """
+        """Cheap readiness check; never runs inference."""
         try:
-            provider = self._get_provider()
-            return await provider.health_check()
-        except Exception as e:
-            logger.warning(f"LLM service health check failed: {e}")
+            health = await self._get_adapter().provider.health()
+        except Exception:
+            logger.exception("LLM provider health check failed")
             return False
+        if not health.healthy:
+            logger.warning("LLM provider unhealthy: %s", health.detail)
+        return health.healthy
 
-    def get_provider_info(self) -> dict:
-        """Get information about the currently configured provider.
-
-        Returns:
-            dict: Provider information including name and configuration
-        """
-        if not self._provider:
+    def get_provider_info(self) -> dict[str, Any]:
+        if self._adapter is None:
             return {"provider": None, "status": "not_initialized"}
-
+        provider = self._adapter.provider
         return {
-            "provider": self._provider_name,
-            "model": getattr(self._provider, 'default_model', 'unknown'),
+            "provider": provider.name,
+            "model": provider.default_model,
             "status": "initialized",
         }
 
+    async def aclose(self) -> None:
+        for provider in self._registry.all():
+            await provider.aclose()
 
-# Global service instance (singleton pattern)
-_llm_service: Optional[LLMService] = None
+
+_llm_service: LLMService | None = None
 
 
 def get_llm_service() -> LLMService:
-    """Get the LLM service instance (singleton).
-
-    Returns:
-        LLMService: The LLM service instance
-    """
+    """Return the process-wide service (FastAPI dependency)."""
     global _llm_service
     if _llm_service is None:
         _llm_service = LLMService()
     return _llm_service
+
+
+def reset_llm_service() -> None:
+    """Forget the process-wide service (tests and settings reloads)."""
+    global _llm_service
+    _llm_service = None

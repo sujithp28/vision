@@ -1,4 +1,7 @@
-"""LLM Provider Implementations.
+"""LLM Provider Implementations (v1, deprecated).
+
+Not used by the application since migration step M2; see
+packages.ai_core.providers. Removed in step M8.
 
 This module contains concrete implementations of the LLMProvider interface
 for various LLM providers.
@@ -9,7 +12,6 @@ from typing import Any
 from .base import LLMProvider
 from .openai import OpenAIProvider
 from .anthropic import AnthropicProvider
-from .local import LocalLLMProvider
 
 
 def get_provider(provider_name: str, api_key: str, **kwargs: Any) -> LLMProvider:
@@ -31,15 +33,15 @@ def get_provider(provider_name: str, api_key: str, **kwargs: Any) -> LLMProvider
         return OpenAIProvider(api_key, **kwargs)
     elif provider_name == "anthropic":
         return AnthropicProvider(api_key, **kwargs)
-    elif provider_name == "mock":
-        from visionforgeai.providers.llm_mock import get_provider as get_mock_provider
-
-        return get_mock_provider(provider_name, api_key, **kwargs)
     elif provider_name == "local":
         # For local provider, we expect model_path in kwargs
         model_path = kwargs.pop("model_path", None)
         if model_path is None:
             raise ValueError("model_path must be provided for local provider")
+        # Imported lazily: llama-cpp-python is optional and needs a C++ toolchain
+        # on Windows, so it must not be required just to start the application.
+        from .local import LocalLLMProvider
+
         return LocalLLMProvider(model_path, **kwargs)
     else:
         raise ValueError(f"Unsupported provider: {provider_name}")
