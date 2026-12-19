@@ -13,9 +13,9 @@ VisionForge AI is an AI Workflow Platform specifically built for educational vid
 - **Educational Focus**: Specialized prompt templating system for educational video content
 - **Modular Architecture**: Clean separation of concerns with service, repository, and provider layers
 - **Extensible**: Add new workflow types without modifying core system
-- **Production Ready**: Comprehensive logging, error handling, validation, and testing
+- **Status**: early prototype under active rework (see `docs/VISIONFORGE_MIGRATION_PLAN.md`); not production ready
 - **Scalable**: Designed for horizontal scaling with support for message queues
-- **Secure**: Input validation, output sanitization, and secure secret management
+- **Secure by default**: loopback-only API, Host/Origin checks, safe rendering of model output (see `docs/VISIONFORGE_SECURITY_DESIGN.md`)
 - **Well Tested**: Unit tests for all business logic with >80% coverage target
 - **Educational Video Planner**: End-to-end system for generating video plans for educational content
 

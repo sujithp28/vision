@@ -7,7 +7,12 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
+import logging
+
+from packages.shared.errors import public_error_message
 from visionforgeai.services.llm_service import get_llm_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/video/planner", tags=["video-planning"])
 
@@ -169,9 +174,7 @@ async def create_video_plan(request: VideoPlannerRequest):
     """
     try:
         # Build the prompt using templates
-        print("Building prompt...")
         prompt = build_prompt(request)
-        print(f"Prompt: {prompt}")
 
         # Get LLM service
         llm_service = get_llm_service()
@@ -194,13 +197,11 @@ async def create_video_plan(request: VideoPlannerRequest):
         )
 
     except Exception as e:
-        import traceback
-        print(f"Error in create_video_plan: {e}")
-        print(traceback.format_exc())
+        logger.exception("Video plan generation failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate video plan: {str(e)}"
-        )
+            detail=public_error_message(e),
+        ) from e
 
 
 @router.get("/templates")
@@ -287,7 +288,8 @@ async def use_template(template_name: str, request: VideoPlannerRequest):
         )
 
     except Exception as e:
+        logger.exception("Video plan generation (template) failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate video plan using template: {str(e)}"
-        )
+            detail=public_error_message(e),
+        ) from e

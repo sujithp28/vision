@@ -9,6 +9,8 @@ from fastapi.responses import StreamingResponse, JSONResponse
 import json
 import logging
 
+from packages.shared.errors import public_error_message
+
 from ...services.llm_service import get_llm_service
 from ...schemas.llm import LLMGenerateRequest, LLMGenerateResponse
 
@@ -47,11 +49,11 @@ async def generate_text_endpoint(
             usage=None,
         )
     except Exception as e:
-        logger.error(f"Text generation failed: {e}")
+        logger.exception("Text generation failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Text generation failed: {str(e)}",
-        )
+            detail=public_error_message(e),
+        ) from e
 
 
 @router.post("/generate/stream")
@@ -84,7 +86,8 @@ async def generate_text_stream_endpoint(
             # Send final event to indicate completion
             yield f"data: {json.dumps({'done': True})}\n\n"
         except Exception as e:
-            yield f"data: {json.dumps({'error': str(e)})}\n\n"
+            logger.exception("Text generation stream failed")
+            yield f"data: {json.dumps({'error': public_error_message(e)})}\n\n"
 
     return StreamingResponse(
         generate_stream(),
@@ -113,11 +116,11 @@ async def get_available_models(llm_service=Depends(get_llm_service)):
             "models": models,
         }
     except Exception as e:
-        logger.error(f"Failed to retrieve models: {e}")
+        logger.exception("Failed to retrieve models")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve models: {str(e)}",
-        )
+            detail=public_error_message(e),
+        ) from e
 
 
 @router.get("/health")
@@ -148,13 +151,13 @@ async def llm_health_check(llm_service=Depends(get_llm_service)):
                 },
             )
     except Exception as e:
-        logger.error(f"Health check failed: {e}")
+        logger.exception("Health check failed")
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
                 "status": "unhealthy",
                 "service": llm_service.settings.app_name,
-                "error": str(e),
+                "error": public_error_message(e),
             },
         )
 

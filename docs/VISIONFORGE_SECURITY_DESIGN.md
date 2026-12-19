@@ -118,6 +118,22 @@ API keys. The main threats are:
 | S10 | `apps/api/src/config/settings.py` | Second settings class with `CORS_ORIGINS=["*"]`, `HOST=0.0.0.0` | Low (unused today) | 2 |
 | S11 | Repository | No dependency pinning/lock, no `pip-audit`, no CI | Medium | 2 |
 
+### 3.1 Status after Phase 2 (2026-12-19)
+
+| # | Status | How | Test |
+|---|---|---|---|
+| S1 | ✅ Fixed (partly deferred) | Default bind `127.0.0.1`; a non-loopback bind is refused unless `VISIONFORGE_AUTH_TOKEN` (32+ chars) is set, and then `/api/` and the docs require `Authorization: Bearer`. **Owner account with login sessions is deferred to Phase 4**, when there is a UI that needs it; until then a loopback bind plus the Origin check is the boundary | `test_config.py`, `tests/security` |
+| S2 | ✅ Fixed | `'*'` rejected by Settings; explicit origins; credentials off; methods/headers limited. **Added:** Origin check refuses cross-site POSTs before they reach a route (CORS alone does not stop the request from running) | `test_cross_site_post_is_refused_before_reaching_the_model` |
+| S3 | ✅ Fixed | `public/markdown.js` builds DOM nodes and only uses `textContent`; no HTML parsing. Verified in a browser with an XSS payload corpus (img/onerror, script, svg/onload): none executed | browser check + `test_planner_scripts_never_assign_html` |
+| S4 | ✅ Fixed | CDN script removed; scripts served from the app only; CSP `script-src 'self'`, `frame-ancestors 'none'`, nosniff, no-referrer | `test_security_headers_present` |
+| S5 | ✅ Fixed | `secret_key` defaults to none; placeholder values are ignored with a warning | `test_placeholder_secret_key_is_ignored` |
+| S6 | ✅ Fixed | Routes log the exception and return `public_error_message()`; provider errors never echo response bodies | `test_errors_do_not_leak_exception_text` |
+| S7 | ✅ Fixed | `health()` never runs inference (model-list endpoint; v1 local adapter checks that the model is loaded) | `test_openai_health_uses_model_list_not_inference`, `test_v1_adapter_…` |
+| S8 | ⏳ Phase 3 (M4) | Removed together with the in-process provider when llama-server becomes the runtime | — |
+| S9 | ✅ Fixed | `TrustedHostMiddleware` always on, `VISIONFORGE_ALLOWED_HOSTS` (default `127.0.0.1,localhost`) | `test_unknown_host_header_is_rejected` |
+| S10 | ✅ Fixed | Second settings class removed; re-exports the single Settings | — |
+| S11 | ✅ Fixed | `requirements.lock` (tested versions), `pip-audit` (no known vulnerabilities on 2026-12-19), CI workflow | CI |
+
 ## 4. Security testing
 
 - Unit: path resolver with hostile inputs (traversal, symlink, UNC, ADS, device names) against the **real** resolver.

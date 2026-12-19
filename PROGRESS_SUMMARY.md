@@ -36,8 +36,8 @@
   - Configured FastAPI to serve static files from the `/public` directory
   - The frontend communicates with the backend API at `/api/v1/video/planner/`
 
-### 4. Tested MVP with Target Users (Task #11)
-- **Status**: Completed
+### 4. Developer end-to-end check (Task #11)
+- **Status**: Developer testing done; **no testing with target users has happened yet**
 - **Details**:
   - Verified the end-to-end functionality from frontend to backend
   - Tested multiple scenarios:
@@ -87,11 +87,14 @@
 8. Add more prompt templates for different content types (marketing, entertainment, etc.)
 
 ## Conclusion
-We have successfully created an independent, subscription-ready AI-powered video generation platform that:
+> **Correction (2026-12-19):** this summary originally overstated the project's state. See
+> `docs/VISIONFORGE_MIGRATION_PLAN.md` §1 for the verified findings.
+
+We have created an early prototype of an AI-powered video planning tool that:
 - Does not rely on third-party API keys for core functionality
 - Provides educational video planning assistance
 - Features a user-friendly interface for content creators
-- Is ready for monetization through subscription tiers
+- Is not yet ready for paying users (no user testing, no authentication, no billing)
 - Can be extended to full video generation capabilities
 
 The platform addresses the core problem of expensive video creation tools by providing an affordable, self-hosted solution that educational content creators can use to plan their videos efficiently.

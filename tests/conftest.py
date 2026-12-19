@@ -17,4 +17,6 @@ os.environ["ENVIRONMENT"] = "test"
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["LLM_API_KEY"] = "test-key-not-used"
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+# Starlette's TestClient sends "Host: testserver".
+os.environ["VISIONFORGE_ALLOWED_HOSTS"] = "127.0.0.1,localhost,testserver"
 os.environ.setdefault("SECRET_KEY", "test-secret-key-0123456789abcdef0123456789")
