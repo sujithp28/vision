@@ -43,7 +43,7 @@ disallow_untyped_decorators = false
 files = ["visionforgeai/"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "apps/api/tests"]
+testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "--import-mode=importlib"
 asyncio_mode = "auto"

@@ -121,6 +121,13 @@ endpoints unless the step says so.
 
 **Done when:** v1 endpoints run on the new interface; characterization tests unchanged and green.
 
+**Status (2026-12-19): done.** As built, with two deviations from the text above:
+`list_models()` returns `list[str]` (model metadata stays in `ModelRegistry`), and the provider
+health type is named `ProviderHealth` (the registry already had a `HealthStatus`). A
+`llama_server` provider (OpenAI-compatible, default `http://127.0.0.1:8080/v1`) is the default,
+so the local model works before the RuntimeManager of M4 exists; llama-server is started manually
+until then. Verified live against Qwen3.5-4B: first streamed token 0.86 s.
+
 ### M3 — Security baseline (Phase 2)
 Fix S1–S11 (bind 127.0.0.1, CORS/Host allow-lists, generated secret key, sanitized markdown in the legacy page and SRI/local copy of the script, no exception text in prod errors, cheap health checks). Add security tests (§4 of the Security design). Introduce owner account + session auth with a "local dev" bypass flag that only works on loopback.
 

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
-from .base import LLMProvider
+from .base import LLMProvider, ProviderHealth
 
 
 # ---------------------------------------------------------------------- #
@@ -100,16 +100,19 @@ def _utcnow_iso():
 
 
 async def _invoke_health_check(provider, name):
-    """Invoke provider.health_check() and normalize the outcome.
+    """Invoke provider.health() and normalize the outcome.
 
-    Handles both sync and async health_check implementations. Returns
-    a (healthy, detail) tuple. Any exception is converted into
-    (False, "ExcType: message") so it never propagates.
+    Returns a (healthy, detail) tuple. Any exception is converted into
+    (False, "ExcType: message") so one broken provider never prevents
+    the report from being produced; the exception type is kept in the
+    detail so the failure stays visible.
     """
     try:
-        result = provider.health_check()
+        result = provider.health()
         if inspect.isawaitable(result):
             result = await result
+        if isinstance(result, ProviderHealth):
+            return result.healthy, result.detail
         return bool(result), None
     except Exception as exc:
         message = str(exc) or type(exc).__name__
