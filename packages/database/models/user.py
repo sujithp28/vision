@@ -2,14 +2,14 @@
 
 from sqlalchemy import Uuid, Column, String, Boolean, Integer, Index
 import uuid
-from .base import Base, BaseModel
+from .base import BaseModel
 
 
 class User(BaseModel):
     """User account with authentication and quotas"""
-    
+
     __tablename__ = "users"
-    
+
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     email = Column(String(255), unique=True, nullable=False)
     username = Column(String(255), unique=True, nullable=False)
@@ -18,12 +18,12 @@ class User(BaseModel):
     is_admin = Column(Boolean, default=False)
     api_quota_monthly = Column(Integer, default=1000)  # Monthly API quota
     api_quota_used = Column(Integer, default=0)  # Used this month
-    
+
     # Indices for common queries
     __table_args__ = (
         Index('idx_user_email', 'email'),
         Index('idx_user_username', 'username'),
     )
-    
+
     def __repr__(self):
         return f"<User {self.email}>"

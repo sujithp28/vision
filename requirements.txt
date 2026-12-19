@@ -6,7 +6,6 @@ pydantic>=2.14
 pydantic-settings>=2.16
 sqlalchemy>=2.1
 alembic>=1.20
-httpx>=0.29
 openai>=3.74        # OpenAI-compatible client: local llama-server and OpenAI
 anthropic>=2.22     # optional cloud provider (opt-in)
 python-json-logger>=4.2

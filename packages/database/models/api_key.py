@@ -2,26 +2,26 @@
 
 from sqlalchemy import Uuid, Column, String, Boolean, ForeignKey, Index
 import uuid
-from .base import Base, BaseModel
+from .base import BaseModel
 
 
 class APIKey(BaseModel):
     """API key for programmatic access to VisionForge"""
-    
+
     __tablename__ = "api_keys"
-    
+
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id = Column(Uuid, ForeignKey("users.id"), nullable=False)
     key = Column(String(255), unique=True, nullable=False)  # Hashed API key
     name = Column(String(255), nullable=False)  # User-friendly name
     is_active = Column(Boolean, default=True)
     last_used_at = Column(String(50), nullable=True)  # ISO format timestamp
-    
+
     # Indices for lookups
     __table_args__ = (
         Index('idx_api_key_user', 'user_id'),
         Index('idx_api_key_key', 'key'),
     )
-    
+
     def __repr__(self):
         return f"<APIKey {self.name}>"

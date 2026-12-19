@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The primary target is a Windows laptop; Linux keeps us portable.
+          - os: windows-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.11"   # lowest supported version (requires-python >= 3.11)
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: python -m pip install -r requirements.lock
+      - name: Lint (ruff)
+        run: python -m ruff check .
+      - name: Type-check new code (mypy, strict)
+        run: python -m mypy
+      - name: Tests (no network, no models)
+        run: python -m pytest -q
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: pip-audit against the lock file
+        run: |
+          python -m pip install pip-audit
+          pip-audit -r requirements.lock --progress-spinner off

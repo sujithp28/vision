@@ -2,14 +2,14 @@
 
 from sqlalchemy import Uuid, Column, String, JSON, Integer, ForeignKey, Index
 import uuid
-from .base import Base, BaseModel
+from .base import BaseModel
 
 
 class AuditLog(BaseModel):
     """Audit log entry for compliance and debugging"""
-    
+
     __tablename__ = "audit_logs"
-    
+
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id = Column(Uuid, ForeignKey("users.id"), nullable=True)
     action = Column(String(100), nullable=False)  # create_video, delete_video, etc
@@ -19,13 +19,13 @@ class AuditLog(BaseModel):
     status_code = Column(Integer, nullable=True)
     details = Column(JSON, nullable=True)  # Additional metadata
     ip_address = Column(String(45), nullable=True)  # IPv4 or IPv6
-    
+
     # Indices for audit queries
     __table_args__ = (
         Index('idx_audit_user_id', 'user_id'),
         Index('idx_audit_action', 'action'),
         Index('idx_audit_resource', 'resource_type', 'resource_id'),
     )
-    
+
     def __repr__(self):
         return f"<AuditLog {self.action} {self.resource_type}>"

@@ -13,7 +13,6 @@ import logging
 from collections.abc import AsyncIterator, Mapping, Sequence
 from typing import Any
 
-import httpx
 import openai
 from openai import AsyncOpenAI
 
@@ -67,7 +66,7 @@ class OpenAICompatibleProvider(LLMProvider):
         max_retries: int = 2,
         default_max_tokens: int | None = None,
         default_temperature: float | None = None,
-        http_client: httpx.AsyncClient | None = None,
+        http_client: Any = None,  # an httpx2.AsyncClient, the SDK's HTTP library
     ) -> None:
         self.name = name
         self.default_model = default_model

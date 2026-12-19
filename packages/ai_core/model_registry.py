@@ -40,7 +40,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 
 # ---------------------------------------------------------------------- #
@@ -312,7 +312,7 @@ class ModelRegistry:
 
     # ----- Registration ----- #
 
-    def register(self, model, *, replace=False, set_default_if_none=False):
+    def register(self, model, *, replace=False, set_default_if_none=False):  # noqa: C901 - extended in M4
         """Register ``model`` under :attr:`ModelInfo.model_name`.
 
         Args:

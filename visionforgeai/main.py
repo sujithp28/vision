@@ -24,6 +24,7 @@ from .utils.logging import setup_logging
 from .exceptions import VisionForgeError
 from .schemas.common import ErrorResponse
 from .api.routes.llm import router as llm_router
+from .api.routes.videos.planner import router as video_planner_router
 
 # Configure logging
 setup_logging()
@@ -185,7 +186,6 @@ async def health_check():
 
 # Include API routers
 app.include_router(llm_router, prefix="/api/v1", tags=["llm"])
-from .api.routes.videos.planner import router as video_planner_router
 app.include_router(video_planner_router, prefix="/api/v1", tags=["video-planning"])
 
 # Additional routers would be included here as they are implemented

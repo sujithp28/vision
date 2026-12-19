@@ -37,6 +37,19 @@ Migration steps **M0–M3**: characterization tests, CI, fixing imports (ai-core
 
 **Gate:** CI green on Windows + Linux; `pytest` collects and passes without PostgreSQL; security tests pass; v1 endpoints unchanged.
 
+**Status (2026-12-19): done locally; CI not yet run on GitHub** (branch `phase-2-foundation` is not pushed).
+
+| Gate item | Result |
+|---|---|
+| `pytest` without PostgreSQL | ✅ 72 tests pass (11 characterization, 45 unit, 16 security) |
+| v1 endpoints unchanged | ✅ characterization tests untouched and green |
+| Security tests | ✅ S1–S7, S9–S11 fixed; S8 moves to Phase 3 with the in-process provider |
+| CI on Windows + Linux | ⏳ workflow written and its steps verified from a clean install of `requirements.lock` on Windows/Python 3.12; the Linux/Python 3.11 job runs for the first time on push |
+| Live check | ✅ v1 API answered through llama-server + Qwen3.5-4B (first token 0.86 s) |
+
+Deferred, by decision: owner account with login sessions (Phase 4, with the UI); `uv` was not
+adopted (pip + `requirements.lock` covers reproducibility without a new tool).
+
 ## Phase 3 — Local AI runtime (≈ 1–2 weeks)
 
 Migration step **M4**: RuntimeManager, llama-server provider, model catalogue, downloader with checksums and license display, RAM-budget check, model/runtime API, cheap health checks, basic benchmark command.

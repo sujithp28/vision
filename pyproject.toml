@@ -28,7 +28,7 @@ ignore = [
 per-file-ignores = { "__init__.py" = ["F401"] }
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = false
 ignore_missing_imports = true
@@ -40,7 +40,24 @@ disallow_untyped_defs = true
 disallow_incomplete_defs = true
 check_untyped_defs = true
 disallow_untyped_decorators = false
-files = ["visionforgeai/"]
+explicit_package_bases = true
+mypy_path = "."
+# Strict typing is enforced on code written or rewritten since Phase 2.
+# The v1 package (visionforgeai/) is checked leniently until it is retired (M8).
+files = [
+    "packages/shared/config.py",
+    "packages/shared/security.py",
+    "packages/shared/errors.py",
+    "packages/ai_core/router.py",
+    "packages/ai_core/providers/base.py",
+    "packages/ai_core/providers/mock.py",
+    "packages/ai_core/providers/openai_compatible.py",
+    "packages/ai_core/providers/anthropic.py",
+    "packages/ai_core/providers/legacy.py",
+    "packages/ai_core/providers/factory.py",
+    "packages/database/session.py",
+    "visionforgeai/services/llm_service.py",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

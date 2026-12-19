@@ -1,6 +1,8 @@
 -r requirements.txt
 pytest>=9.2
 pytest-asyncio>=1.5
+httpx>=0.29          # FastAPI TestClient
+httpx2>=2.18         # mock transports for the AI SDKs in tests
 ruff>=0.17
 mypy>=2.5
 pip-audit>=2.9

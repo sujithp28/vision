@@ -3,7 +3,6 @@
 import json
 from collections.abc import Callable
 
-import httpx
 import httpx2
 import pytest
 
@@ -28,7 +27,7 @@ from packages.ai_core.router import ModelRouter
 from packages.shared.config import Settings
 from visionforgeai.services.llm_service import LLMService
 
-Handler = Callable[[httpx.Request], httpx.Response]
+Handler = Callable[[httpx2.Request], httpx2.Response]
 
 
 def _openai(handler: Handler) -> OpenAICompatibleProvider:
@@ -38,7 +37,7 @@ def _openai(handler: Handler) -> OpenAICompatibleProvider:
         api_key=None,
         default_model="local-model",
         max_retries=0,
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
     )
 
 
@@ -91,9 +90,9 @@ async def test_scripted_provider_replays_and_records() -> None:
 async def test_openai_chat_parses_reply_reasoning_and_params() -> None:
     seen: dict = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen.update(json.loads(request.content))
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "id": "x",
@@ -130,14 +129,14 @@ async def test_openai_chat_parses_reply_reasoning_and_params() -> None:
 
 
 async def test_openai_stream_separates_reasoning_from_answer() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         body = _sse(
             _chunk({"role": "assistant", "reasoning_content": "thinking..."}),
             _chunk({"content": "Hel"}),
             _chunk({"content": "lo"}),
             _chunk({}, finish="stop"),
         )
-        return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+        return httpx2.Response(200, content=body, headers={"content-type": "text/event-stream"})
 
     events = [e async for e in _openai(handler).chat_stream([ChatMessage.user("hi")])]
     assert [e.text for e in events if e.type == "reasoning"] == ["thinking..."]
@@ -147,8 +146,8 @@ async def test_openai_stream_separates_reasoning_from_answer() -> None:
 
 
 async def test_openai_http_error_becomes_safe_provider_error() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"error": {"message": "secret internal detail"}})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(500, json={"error": {"message": "secret internal detail"}})
 
     with pytest.raises(ProviderError) as info:
         await _openai(handler).chat([ChatMessage.user("hi")])
@@ -159,9 +158,9 @@ async def test_openai_http_error_becomes_safe_provider_error() -> None:
 async def test_openai_health_uses_model_list_not_inference() -> None:
     paths: list[str] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         paths.append(request.url.path)
-        return httpx.Response(200, json={"object": "list", "data": [
+        return httpx2.Response(200, json={"object": "list", "data": [
             {"id": "qwen3.5-4b", "object": "model", "created": 0, "owned_by": "me"}
         ]})
 
@@ -172,8 +171,8 @@ async def test_openai_health_uses_model_list_not_inference() -> None:
 
 
 async def test_openai_health_reports_unreachable_server() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("refused")
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused")
 
     health = await _openai(handler).health()
     assert health.healthy is False
